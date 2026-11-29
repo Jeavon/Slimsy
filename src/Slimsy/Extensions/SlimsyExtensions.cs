@@ -196,6 +196,22 @@ namespace Slimsy.Extensions
         {
             return htmlHelper.ConvertImgToResponsive(publishedElement.Unwrap(), propertyAlias, generateLqip, removeStyleAttribute, renderPicture, pictureSources);
         }
+
+        /// <summary>
+        /// Convert img to img srcset in rich text markup whose images still have the data-udi attribute the rich text
+        /// editor saves, e.g. markup another step in the rendering pipeline hands over before Umbraco renders it
+        /// </summary>
+        /// <param name="htmlHelper"></param>
+        /// <param name="markup">Rich text markup with data-udi attributes on its images</param>
+        /// <param name="generateLqip">Set to true if you want LQIP markup to be generated</param>
+        /// <param name="removeStyleAttribute">If you don't want the inline style attribute added by the rich text editor to render</param>
+        /// <param name="renderPicture"></param>
+        /// <param name="pictureSources"></param>
+        /// <returns>HTML Markup</returns>
+        public static string ConvertImgToResponsiveMarkup(this IHtmlHelper htmlHelper, string markup, bool generateLqip = true, bool removeStyleAttribute = true, bool renderPicture = false, string[]? pictureSources = null)
+        {
+            return SlimsyService.ConvertImgToResponsiveMarkup(markup, generateLqip, removeStyleAttribute, renderPicture, pictureSources);
+        }
         #endregion
 
         /// <summary>

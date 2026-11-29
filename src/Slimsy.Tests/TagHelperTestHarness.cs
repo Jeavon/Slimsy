@@ -14,6 +14,7 @@ using Umbraco.Cms.Core.Media;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PropertyEditors.ValueConverters;
+using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Routing;
 using Umbraco.Cms.Core.Web;
 
@@ -125,14 +126,33 @@ namespace Slimsy.Tests
             return writer.ToString();
         }
 
-        public static SlimsyService CreateService(SlimsyOptions options)
+        public static SlimsyService CreateService(SlimsyOptions options) => CreateService(options, Mock.Of<IUmbracoContextAccessor>());
+
+        public static SlimsyService CreateService(SlimsyOptions options, IUmbracoContextAccessor umbracoContextAccessor)
         {
             InstallUmbracoServices();
 
             return new SlimsyService(
                 Mock.Of<IOptionsMonitor<SlimsyOptions>>(o => o.CurrentValue == options),
-                Mock.Of<IUmbracoContextAccessor>(),
+                umbracoContextAccessor,
                 null!);
+        }
+
+        /// <summary>
+        /// An Umbraco context whose media cache has the supplied media item under the supplied key
+        /// </summary>
+        public static IUmbracoContextAccessor UmbracoContextWithMedia(Guid key, IPublishedContent media)
+        {
+            var mediaCache = new Mock<IPublishedMediaCache>();
+            mediaCache.Setup(c => c.GetById(key)).Returns(media);
+
+            var umbracoContext = new Mock<IUmbracoContext>();
+            umbracoContext.SetupGet(c => c.Media).Returns(mediaCache.Object);
+
+            var context = umbracoContext.Object;
+            var accessor = new Mock<IUmbracoContextAccessor>();
+            accessor.Setup(a => a.TryGetUmbracoContext(out context)).Returns(true);
+            return accessor.Object;
         }
 
         public static SlimsyPictureTagHelper CreateTagHelper(SlimsyOptions options)

@@ -111,6 +111,18 @@ e.g.
 </div>
 ```
 
+#### Combining Slimsy with another rich text helper
+
+`ConvertImgToResponsive` reads the property's saved markup, converts its images while they still have their `data-udi` attributes, then lets Umbraco finish rendering it (links, image URLs and blocks). Umbraco removes `data-udi` during that render, so Slimsy can't convert images in rich text that has already been rendered.
+
+Other helpers can need the same saved markup. A helper that adds a credit or caption under each image, for example, uses `data-udi` to find out which media item each image is. Only one helper can hand the markup back to Umbraco. If the other helper lets you change the markup before it does, use `ConvertImgToResponsiveMarkup` in that step. It converts the images in markup you pass it, with the same options as `ConvertImgToResponsive`:
+
+```HTML+Razor
+@await Html.SomeRichTextHelperAsync(Model, "richText", markup => Html.ConvertImgToResponsiveMarkup(markup, renderPicture: true, pictureSources: slimsyDefaultPictureSources))
+```
+
+Images without a `data-udi` attribute are left as they are. The method is also on `SlimsyService` for use outside views.
+
 ### 8 (optional). Adjust the renderer of media within the Block Grid editor
 
 e.g.

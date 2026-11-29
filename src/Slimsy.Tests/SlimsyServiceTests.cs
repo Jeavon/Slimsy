@@ -552,5 +552,69 @@ namespace Slimsy.Tests
         }
 
         #endregion
+
+        #region ConvertImgToResponsiveMarkup
+
+        private static readonly Guid MediaKey = Guid.Parse("3c691534-f88c-405c-ad31-44c89d561ad1");
+
+        private static SlimsyService CreateServiceWithMedia() =>
+            CreateService(DefaultOptions(), UmbracoContextWithMedia(MediaKey, CreateMedia()));
+
+        [Fact]
+        public void Markup_ImageWithDataUdi_GetsSrcSetAndLazyLoad()
+        {
+            var service = CreateServiceWithMedia();
+
+            var html = service.ConvertImgToResponsiveMarkup($"<p><img src=\"?width=400&amp;height=300\" alt=\"\" data-udi=\"umb://media/{MediaKey:N}\"></p>");
+
+            Assert.Contains("data-srcset=\"", html);
+            Assert.Contains("class=\"lazyload\"", html);
+            Assert.Contains("data-sizes=\"auto\"", html);
+            Assert.DoesNotContain("data-udi", html);
+        }
+
+        [Fact]
+        public void Markup_KeepsTheMarkupAroundTheImage()
+        {
+            var service = CreateServiceWithMedia();
+
+            var html = service.ConvertImgToResponsiveMarkup($"<figure><img src=\"?width=400&amp;height=300\" data-udi=\"umb://media/{MediaKey:N}\"><figcaption>Caption <small class=\"credit\">Jane Smith</small></figcaption></figure>");
+
+            Assert.StartsWith("<figure><img ", html);
+            Assert.EndsWith("<figcaption>Caption <small class=\"credit\">Jane Smith</small></figcaption></figure>", html);
+        }
+
+        [Fact]
+        public void Markup_RenderPicture_WrapsTheImageInAPicture()
+        {
+            var service = CreateServiceWithMedia();
+
+            var html = service.ConvertImgToResponsiveMarkup($"<p><img src=\"?width=400&amp;height=300\" data-udi=\"umb://media/{MediaKey:N}\"></p>", renderPicture: true, pictureSources: new[] { "webp" });
+
+            Assert.StartsWith("<p><picture>", html);
+            Assert.Contains("type=\"image/webp\"", html);
+        }
+
+        [Theory]
+        [InlineData("<p>No images</p>")]
+        [InlineData("<p><img src=\"/media/test/image.jpg?width=400\"></p>")]
+        [InlineData("")]
+        public void Markup_WithoutDataUdi_IsReturnedUnchanged(string markup)
+        {
+            var service = CreateServiceWithMedia();
+
+            Assert.Equal(markup, service.ConvertImgToResponsiveMarkup(markup));
+        }
+
+        [Fact]
+        public void Markup_UnknownMedia_IsReturnedUnchanged()
+        {
+            var service = CreateServiceWithMedia();
+            var markup = $"<p><img src=\"?width=400\" data-udi=\"umb://media/{Guid.NewGuid():N}\"></p>";
+
+            Assert.Equal(markup, service.ConvertImgToResponsiveMarkup(markup));
+        }
+
+        #endregion
     }
 }
