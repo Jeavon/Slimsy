@@ -1156,6 +1156,29 @@ namespace Slimsy.Services
         }
 
         /// <summary>
+        /// Convert img to img srcset in rich text markup whose images still have the data-udi attribute the rich text
+        /// editor saves, extracts width and height from querystrings. Use this when another step in the rendering
+        /// pipeline hands over the markup before Umbraco renders it (Umbraco removes data-udi when it renders rich text,
+        /// so rendered markup is returned unchanged). For a rich text property, use the overload that takes the
+        /// content and property alias.
+        /// </summary>
+        /// <param name="markup">Rich text markup with data-udi attributes on its images</param>
+        /// <param name="generateLqip">Set to true if you want LQIP markup to be generated</param>
+        /// <param name="removeStyleAttribute">If you don't want the inline style attribute added by the rich text editor to render</param>
+        /// <param name="renderPicture"></param>
+        /// <param name="pictureSources"></param>
+        /// <returns>HTML Markup</returns>
+        public string ConvertImgToResponsiveMarkup(string markup, bool generateLqip = true, bool removeStyleAttribute = true, bool renderPicture = false, string[]? pictureSources = null)
+        {
+            if (string.IsNullOrEmpty(markup))
+            {
+                return markup;
+            }
+
+            return this.ConvertImgToResponsiveInternal(markup, generateLqip, removeStyleAttribute, renderPicture: renderPicture, pictureSources: pictureSources);
+        }
+
+        /// <summary>
         /// Convert img to img srcset, extracts width and height from querystrings
         /// </summary>
         /// <param name="publishedContent"></param>
