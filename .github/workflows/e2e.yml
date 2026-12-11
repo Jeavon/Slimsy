@@ -12,9 +12,13 @@ on:
 
 jobs:
   e2e:
-    name: E2E Tests (Playwright, demo site)
+    name: E2E Tests (Playwright, ${{ matrix.site }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        site: [Slimsy.TestSite, Slimsy.TestSite19]
     steps:
     - uses: actions/checkout@v5
       with:
@@ -22,7 +26,9 @@ jobs:
 
     - uses: actions/setup-dotnet@v5
       with:
-        dotnet-version: ${{ env.DOTNET_VERSION }}
+        dotnet-version: |
+          ${{ env.DOTNET_VERSION }}
+          11.0.x
 
     - name: Setup Node.js environment
       uses: actions/setup-node@v6
@@ -50,12 +56,14 @@ jobs:
 
     # Built up front so the Playwright webServer (dotnet run) starts quickly instead of compiling inside its startup timeout
     - name: Build Test Site
-      run: dotnet build ${{ env.PATH_TO_TESTSITE }}/Slimsy.TestSite.csproj
+      run: dotnet build src/${{ matrix.site }}/${{ matrix.site }}.csproj
 
     # Playwright starts the demo site itself (see e2e/playwright.config.ts webServer)
     - name: Run Playwright tests
       working-directory: e2e
       run: npm test
+      env:
+        SLIMSY_TEST_SITE: ${{ matrix.site }}
 
     - name: Write Test Summary
       if: always()
@@ -68,7 +76,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v7
       with:
-        name: playwright-report
+        name: playwright-report-${{ matrix.site }}
         path: |
           e2e/playwright-report/
           e2e/test-results/

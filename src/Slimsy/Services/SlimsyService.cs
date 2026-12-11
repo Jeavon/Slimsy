@@ -666,7 +666,7 @@ namespace Slimsy.Services
                             imgElement.Name = "picture";
                             imgElement.RemoveAll();
                             imgElement.ChildNodes.Add(newImg);
-                            img = imgElement.FirstChild;
+                            img = imgElement.FirstChild!;
                         }
 
                         var srcAttr = img.Attributes.FirstOrDefault(x => x.Name == "src");
@@ -679,7 +679,7 @@ namespace Slimsy.Services
                         if (srcAttr != null)
                         {
                             // html decode the url as variables encoded in tinymce
-                            var src = HttpUtility.HtmlDecode(srcAttr.Value);
+                            var src = HttpUtility.HtmlDecode(srcAttr.Value) ?? string.Empty;
 
                             var hasQueryString = src.InvariantContains("?");
                             NameValueCollection queryStringCollection;
