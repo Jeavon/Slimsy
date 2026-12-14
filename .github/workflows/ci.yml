@@ -139,7 +139,9 @@ jobs:
 
     - uses: actions/setup-dotnet@v5
       with:
-        dotnet-version: ${{ env.DOTNET_VERSION }}
+        dotnet-version: |
+          ${{ env.DOTNET_VERSION }}
+          11.0.x
 
     - name: Update Version Files
       id: update-version
@@ -189,6 +191,12 @@ jobs:
       run: |
         export PATH="$PATH:$HOME/.dotnet/tools"
         dotnet validate package local ${{ env.PATH_TO_EXTENSION }}/bin/Release/Our.Umbraco.Slimsy.*.nupkg
+
+    - name: Check package contains both target frameworks
+      run: |
+        for tfm in net10.0 net11.0; do
+          unzip -l $(ls ${{ env.PATH_TO_EXTENSION }}/bin/Release/Our.Umbraco.Slimsy.*.nupkg | head -1) | grep -q "lib/$tfm/Slimsy.dll" || { echo "::error::lib/$tfm/Slimsy.dll missing from package"; exit 1; }
+        done
 
   e2e:
     name: E2E Tests

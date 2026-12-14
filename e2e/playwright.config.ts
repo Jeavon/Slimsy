@@ -1,6 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const baseURL = 'http://localhost:57496';
+// Which demo site to test: Slimsy.TestSite (Umbraco 17, net10) or Slimsy.TestSite19 (Umbraco 19, net11)
+const site = process.env.SLIMSY_TEST_SITE ?? 'Slimsy.TestSite';
+const port = site === 'Slimsy.TestSite19' ? 57497 : 57496;
+const baseURL = `http://localhost:${port}`;
 
 export default defineConfig({
   testDir: './tests',
@@ -19,8 +22,8 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: 'dotnet run --no-launch-profile --urls http://localhost:57496',
-    cwd: '../src/Slimsy.TestSite',
+    command: `dotnet run --no-launch-profile --urls ${baseURL}`,
+    cwd: `../src/${site}`,
     url: `${baseURL}/people/`,
     reuseExistingServer: true,
     timeout: 180_000,

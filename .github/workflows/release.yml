@@ -125,7 +125,9 @@ jobs:
 
     - uses: actions/setup-dotnet@v5
       with:
-        dotnet-version: ${{ env.DOTNET_VERSION }}
+        dotnet-version: |
+          ${{ env.DOTNET_VERSION }}
+          11.0.x
 
     - name: Cache NuGet
       id: nuget-packages
@@ -187,7 +189,9 @@ jobs:
 
     - uses: actions/setup-dotnet@v5
       with:
-        dotnet-version: ${{ env.DOTNET_VERSION }}
+        dotnet-version: |
+          ${{ env.DOTNET_VERSION }}
+          11.0.x
 
     - name: Download NuGet Package
       uses: actions/download-artifact@v8
@@ -206,6 +210,13 @@ jobs:
       run: |
         export PATH="$HOME/.dotnet/tools:$PATH"
         dotnet validate package local nuget-packages/Our.Umbraco.Slimsy.*.nupkg
+
+    - name: Check package contains both target frameworks
+      if: ${{ needs.setup.outputs.new_release_published == 'true' }}
+      run: |
+        for tfm in net10.0 net11.0; do
+          unzip -l $(ls nuget-packages/Our.Umbraco.Slimsy.*.nupkg | head -1) | grep -q "lib/$tfm/Slimsy.dll" || { echo "::error::lib/$tfm/Slimsy.dll missing from package"; exit 1; }
+        done
 
     - name: Add GitHub Packages Source
       if: ${{ needs.setup.outputs.new_release_published == 'true' }}
