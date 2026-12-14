@@ -1156,6 +1156,43 @@ namespace Slimsy.Services
         }
 
         /// <summary>
+        /// Convert img to img srcset, first letting a callback change the saved markup, extracts width and height from querystrings
+        /// </summary>
+        /// <param name="publishedElement"></param>
+        /// <param name="sourceValueHtml">This html value should be the source value from an Umbraco property</param>
+        /// <param name="propertyType"></param>
+        /// <param name="generateLqip"></param>
+        /// <param name="removeStyleAttribute">If you don't want the inline style attribute added by the rich text editor to render</param>
+        /// <param name="renderPicture"></param>
+        /// <param name="pictureSources"></param>
+        /// <param name="processMarkup">Changes the saved markup before Slimsy converts its images; null for none</param>
+        /// <returns>HTML Markup</returns>
+        private async Task<IHtmlEncodedString> ConvertImgToResponsiveAsync(IPublishedElement publishedElement, string sourceValueHtml, IPublishedPropertyType? propertyType, bool generateLqip, bool removeStyleAttribute, bool renderPicture, string[]? pictureSources, Func<string, Task<string>>? processMarkup)
+        {
+            // We have the raw value so we need to run it through the value converter to ensure that links and macros are rendered
+            var intermediateValue = this._rteBlockRenderingValueConverter.ConvertSourceToIntermediate(publishedElement, propertyType!, sourceValueHtml, false);
+            var richTextEditorIntermediateValue = intermediateValue as IRichTextEditorIntermediateValue;
+
+            // The callback sees the markup as saved, so its images still have data-udi
+            var markup = richTextEditorIntermediateValue!.Markup;
+            if (processMarkup != null)
+            {
+                markup = await processMarkup(markup) ?? string.Empty;
+            }
+
+            var source = this.ConvertImgToResponsiveInternal(markup, generateLqip, removeStyleAttribute, renderPicture: renderPicture, pictureSources: pictureSources);
+
+            var slimsyRichTextEditorIntermediateValue = new RichTextEditorIntermediateValue()
+            {
+                Markup = source,
+                RichTextBlockModel = richTextEditorIntermediateValue.RichTextBlockModel
+            };
+
+            var objectValue = this._rteBlockRenderingValueConverter.ConvertIntermediateToObject(null!, propertyType!, 0, slimsyRichTextEditorIntermediateValue, false);
+            return (objectValue as IHtmlEncodedString) ?? new HtmlEncodedString("");
+        }
+
+        /// <summary>
         /// Convert img to img srcset, extracts width and height from querystrings
         /// </summary>
         /// <param name="publishedContent"></param>
@@ -1191,6 +1228,59 @@ namespace Slimsy.Services
 
             return sourceValue != null ?
                 this.ConvertImgToResponsive(publishedElement, sourceValue.ToString() ?? "", propertyType, generateLqip, removeStyleAttribute, renderPicture, pictureSources) :
+                new HtmlEncodedString("");
+        }
+
+        /// <summary>
+        /// Convert img to img srcset, extracts width and height from querystrings, first letting <paramref name="processMarkup"/> change
+        /// the property's saved markup. Use this to combine Slimsy with another helper that needs the saved markup, e.g. one that adds
+        /// a credit or caption to each image.
+        /// </summary>
+        /// <remarks>
+        /// The callback runs before Slimsy converts the images, so it receives the markup as the rich text editor saved it and its
+        /// images still have their data-udi attributes. Slimsy then converts the images in the markup the callback returns, which
+        /// removes data-udi, and finally Umbraco renders it (links, image URLs and blocks). With a null callback the result is the
+        /// same as ConvertImgToResponsive.
+        /// </remarks>
+        /// <param name="publishedContent"></param>
+        /// <param name="propertyAlias">Alias of the rich text property</param>
+        /// <param name="generateLqip">Set to true if you want LQIP markup to be generated</param>
+        /// <param name="removeStyleAttribute">If you don't want the inline style attribute added by the rich text editor to render</param>
+        /// <param name="renderPicture"></param>
+        /// <param name="pictureSources"></param>
+        /// <param name="processMarkup">Changes the saved markup before Slimsy converts its images; null for none</param>
+        /// <returns>HTML Markup</returns>
+        public Task<IHtmlEncodedString> ConvertImgToResponsiveAsync(IPublishedContent publishedContent, string propertyAlias, bool generateLqip = true, bool removeStyleAttribute = true, bool renderPicture = false, string[]? pictureSources = null, Func<string, Task<string>>? processMarkup = null)
+        {
+            return this.ConvertImgToResponsiveAsync((IPublishedElement)publishedContent, propertyAlias, generateLqip, removeStyleAttribute, renderPicture, pictureSources, processMarkup);
+        }
+
+        /// <summary>
+        /// Convert img to img srcset, extracts width and height from querystrings, first letting <paramref name="processMarkup"/> change
+        /// the property's saved markup. Use this to combine Slimsy with another helper that needs the saved markup, e.g. one that adds
+        /// a credit or caption to each image.
+        /// </summary>
+        /// <remarks>
+        /// The callback runs before Slimsy converts the images, so it receives the markup as the rich text editor saved it and its
+        /// images still have their data-udi attributes. Slimsy then converts the images in the markup the callback returns, which
+        /// removes data-udi, and finally Umbraco renders it (links, image URLs and blocks). With a null callback the result is the
+        /// same as ConvertImgToResponsive.
+        /// </remarks>
+        /// <param name="publishedElement"></param>
+        /// <param name="propertyAlias">Alias of the rich text property</param>
+        /// <param name="generateLqip">Set to true if you want LQIP markup to be generated</param>
+        /// <param name="removeStyleAttribute">If you don't want the inline style attribute added by the rich text editor to render</param>
+        /// <param name="renderPicture"></param>
+        /// <param name="pictureSources"></param>
+        /// <param name="processMarkup">Changes the saved markup before Slimsy converts its images; null for none</param>
+        /// <returns>HTML Markup</returns>
+        public async Task<IHtmlEncodedString> ConvertImgToResponsiveAsync(IPublishedElement publishedElement, string propertyAlias, bool generateLqip = true, bool removeStyleAttribute = true, bool renderPicture = false, string[]? pictureSources = null, Func<string, Task<string>>? processMarkup = null)
+        {
+            var sourceValue = publishedElement.GetProperty(propertyAlias)?.GetSourceValue();
+            var propertyType = publishedElement.GetProperty(propertyAlias)?.PropertyType;
+
+            return sourceValue != null ?
+                await this.ConvertImgToResponsiveAsync(publishedElement, sourceValue.ToString() ?? "", propertyType, generateLqip, removeStyleAttribute, renderPicture, pictureSources, processMarkup) :
                 new HtmlEncodedString("");
         }
 
