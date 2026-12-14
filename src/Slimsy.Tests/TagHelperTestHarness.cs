@@ -151,7 +151,7 @@ namespace Slimsy.Tests
             var constructor = typeof(RteBlockRenderingValueConverter).GetConstructors().OrderByDescending(c => c.GetParameters().Length).First();
             var deliveryApiSettings = Mock.Of<IOptionsMonitor<DeliveryApiSettings>>(o => o.CurrentValue == new DeliveryApiSettings());
             var arguments = constructor.GetParameters()
-                .Select(p => p.ParameterType == typeof(IOptionsMonitor<DeliveryApiSettings>) ? deliveryApiSettings : null)
+                .Select(p => p.ParameterType == typeof(IOptionsMonitor<DeliveryApiSettings>) ? (object)deliveryApiSettings : null!)
                 .ToArray();
 
             var converter = new Mock<RteBlockRenderingValueConverter>(arguments);
