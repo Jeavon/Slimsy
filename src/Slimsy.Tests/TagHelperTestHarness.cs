@@ -9,13 +9,16 @@ using Slimsy.Configuration;
 using Slimsy.Services;
 
 using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Configuration.Models;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Media;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.PublishedContent;
+using Umbraco.Cms.Core.PropertyEditors;
 using Umbraco.Cms.Core.PropertyEditors.ValueConverters;
 using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Routing;
+using Umbraco.Cms.Core.Strings;
 using Umbraco.Cms.Core.Web;
 
 using TagHelper = Slimsy.Configuration.TagHelper;
@@ -128,14 +131,51 @@ namespace Slimsy.Tests
 
         public static SlimsyService CreateService(SlimsyOptions options) => CreateService(options, Mock.Of<IUmbracoContextAccessor>());
 
-        public static SlimsyService CreateService(SlimsyOptions options, IUmbracoContextAccessor umbracoContextAccessor)
+        public static SlimsyService CreateService(SlimsyOptions options, IUmbracoContextAccessor umbracoContextAccessor, RteBlockRenderingValueConverter? richTextConverter = null)
         {
             InstallUmbracoServices();
 
             return new SlimsyService(
                 Mock.Of<IOptionsMonitor<SlimsyOptions>>(o => o.CurrentValue == options),
                 umbracoContextAccessor,
-                null!);
+                richTextConverter!);
+        }
+
+        /// <summary>
+        /// A rich text value converter that passes the saved markup through unchanged: the intermediate value's markup is
+        /// the source value, and the rendered value is the intermediate value's markup
+        /// </summary>
+        public static RteBlockRenderingValueConverter PassThroughRichTextConverter()
+        {
+            // Only the delivery API settings are used by the constructor, so the fullest constructor gets nulls for the rest
+            var constructor = typeof(RteBlockRenderingValueConverter).GetConstructors().OrderByDescending(c => c.GetParameters().Length).First();
+            var deliveryApiSettings = Mock.Of<IOptionsMonitor<DeliveryApiSettings>>(o => o.CurrentValue == new DeliveryApiSettings());
+            var arguments = constructor.GetParameters()
+                .Select(p => p.ParameterType == typeof(IOptionsMonitor<DeliveryApiSettings>) ? deliveryApiSettings : null)
+                .ToArray();
+
+            var converter = new Mock<RteBlockRenderingValueConverter>(arguments);
+            converter
+                .Setup(c => c.ConvertSourceToIntermediate(It.IsAny<IPublishedElement>(), It.IsAny<IPublishedPropertyType>(), It.IsAny<object?>(), It.IsAny<bool>()))
+                .Returns((IPublishedElement _, IPublishedPropertyType _, object? source, bool _) => new RichTextEditorIntermediateValue { Markup = source as string ?? string.Empty, RichTextBlockModel = null });
+            converter
+                .Setup(c => c.ConvertIntermediateToObject(It.IsAny<IPublishedElement>(), It.IsAny<IPublishedPropertyType>(), It.IsAny<PropertyCacheLevel>(), It.IsAny<object?>(), It.IsAny<bool>()))
+                .Returns((IPublishedElement _, IPublishedPropertyType _, PropertyCacheLevel _, object? intermediate, bool _) => new HtmlEncodedString(((IRichTextEditorIntermediateValue)intermediate!).Markup));
+            return converter.Object;
+        }
+
+        /// <summary>
+        /// An element with a rich text property whose saved value is the supplied markup
+        /// </summary>
+        public static IPublishedElement ElementWithRichText(string propertyAlias, string markup)
+        {
+            var property = new Mock<IPublishedProperty>();
+            property.Setup(p => p.GetSourceValue(It.IsAny<string?>(), It.IsAny<string?>())).Returns(markup);
+            property.SetupGet(p => p.PropertyType).Returns(Mock.Of<IPublishedPropertyType>());
+
+            var element = new Mock<IPublishedElement>();
+            element.Setup(e => e.GetProperty(propertyAlias)).Returns(property.Object);
+            return element.Object;
         }
 
         /// <summary>

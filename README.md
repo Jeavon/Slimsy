@@ -115,13 +115,14 @@ e.g.
 
 `ConvertImgToResponsive` reads the property's saved markup, converts its images while they still have their `data-udi` attributes, then lets Umbraco finish rendering it (links, image URLs and blocks). Umbraco removes `data-udi` during that render, so Slimsy can't convert images in rich text that has already been rendered.
 
-Other helpers can need the same saved markup. A helper that adds a credit or caption under each image, for example, uses `data-udi` to find out which media item each image is. Only one helper can hand the markup back to Umbraco. If the other helper lets you change the markup before it does, use `ConvertImgToResponsiveMarkup` in that step. It converts the images in markup you pass it, with the same options as `ConvertImgToResponsive`:
+Other helpers can need the same saved markup. A helper that adds a credit or caption under each image, for example, uses `data-udi` to find out which media item each image is. Only one helper can hand the markup back to Umbraco, so use `ConvertImgToResponsiveAsync` and pass the other helper's step as `processMarkup`:
 
 ```HTML+Razor
-@await Html.SomeRichTextHelperAsync(Model, "richText", markup => Html.ConvertImgToResponsiveMarkup(markup, renderPicture: true, pictureSources: slimsyDefaultPictureSources))
+@await Html.ConvertImgToResponsiveAsync(Model.Content, "richText", renderPicture: true, pictureSources: slimsyDefaultPictureSources,
+    processMarkup: markup => SomeRichTextHelper.ProcessAsync(markup))
 ```
 
-Images without a `data-udi` attribute are left as they are. The method is also on `SlimsyService` for use outside views.
+The callback runs before Slimsy converts the images, so it receives the markup as the rich text editor saved it, with `data-udi` still on each image. Slimsy then converts the images in the markup the callback returns, which removes `data-udi`, and Umbraco finishes rendering it. Without a callback, `ConvertImgToResponsiveAsync` gives the same result as `ConvertImgToResponsive`. Both methods are also on `SlimsyService` for use outside views.
 
 ### 8 (optional). Adjust the renderer of media within the Block Grid editor
 
