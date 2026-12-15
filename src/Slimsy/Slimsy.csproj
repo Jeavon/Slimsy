@@ -1,9 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
   <PropertyGroup>
-        <TargetFramework>net10.0</TargetFramework>
+        <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <ContentTargetFolders>.</ContentTargetFolders>
+        <EnableDefaultContentItems>false</EnableDefaultContentItems>
         <RootNamespace>Slimsy</RootNamespace>
         <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
         <StaticWebAssetBasePath>App_Plugins/Slimsy</StaticWebAssetBasePath>
@@ -35,11 +36,23 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.103" PrivateAssets="All" />
+    </ItemGroup>
+
+    <!-- NuGet picks one build per target framework, so each is compiled against the lowest Umbraco
+         version on that framework: the net10.0 build serves Umbraco 17 and 18, the net11.0 build
+         serves Umbraco 19 and later. -->
+    <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
         <PackageReference Include="Umbraco.Cms.Web.Common" Version="17.0.1" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(TargetFramework)' == 'net11.0'">
+        <PackageReference Include="Umbraco.Cms.Web.Common" Version="19.0.0" />
     </ItemGroup>
 
   <ItemGroup>
     <Content Include="buildTransitive\**" PackagePath="buildTransitive" />
+    <!-- Multi-targeting packs from the outer build, where default globs do not exist, so pack items are listed explicitly -->
+    <Content Include="appsettings-schema.Slimsy.json" PackagePath="" />
   </ItemGroup>
 
   <ItemGroup>

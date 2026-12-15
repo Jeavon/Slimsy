@@ -2,7 +2,7 @@ Slimsy
 ============
 **Effortless Responsive & Lazy Images with LazySizes and Umbraco**
 
-# Slimsy v7 is made for Umbraco v17 & v18 (v7.1.1+)!
+# Slimsy v7 is made for Umbraco v17, v18 (v7.1.1+) & v19 (v7.2.0+, .NET 11)!
 # Slimsy v6 is made for Umbraco v14, v15 & v16 (it does also work with v17)!
 # Slimsy v5 is made for Umbraco v13.2 < v14!
 # Slimsy v4 is made for Umbraco v10, v11 & v12!
@@ -110,6 +110,19 @@ e.g.
     @Html.ConvertImgToResponsive(Model.Content, "richText", renderPicture: true, pictureSources: slimsyDefaultPictureSources)
 </div>
 ```
+
+#### Combining Slimsy with another rich text helper
+
+`ConvertImgToResponsive` reads the property's saved markup, converts its images while they still have their `data-udi` attributes, then lets Umbraco finish rendering it (links, image URLs and blocks). Umbraco removes `data-udi` during that render, so Slimsy can't convert images in rich text that has already been rendered.
+
+Other helpers can need the same saved markup. A helper that adds a credit or caption under each image, for example, uses `data-udi` to find out which media item each image is. Only one helper can hand the markup back to Umbraco, so use `ConvertImgToResponsiveAsync` and pass the other helper's step as `processMarkup`:
+
+```HTML+Razor
+@await Html.ConvertImgToResponsiveAsync(Model.Content, "richText", renderPicture: true, pictureSources: slimsyDefaultPictureSources,
+    processMarkup: markup => SomeRichTextHelper.ProcessAsync(markup))
+```
+
+The callback runs before Slimsy converts the images, so it receives the markup as the rich text editor saved it, with `data-udi` still on each image. Slimsy then converts the images in the markup the callback returns, which removes `data-udi`, and Umbraco finishes rendering it. Without a callback, `ConvertImgToResponsiveAsync` gives the same result as `ConvertImgToResponsive`. Both methods are also on `SlimsyService` for use outside views.
 
 ### 8 (optional). Adjust the renderer of media within the Block Grid editor
 

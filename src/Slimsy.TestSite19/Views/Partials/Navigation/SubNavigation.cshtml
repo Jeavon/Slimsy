@@ -1,0 +1,19 @@
+﻿@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage
+@using Umbraco.Cms.Core.Models.PublishedContent
+@using Umbraco.Cms.Core.Routing
+@using Umbraco.Cms.Core.Services.Navigation
+@using Umbraco.Extensions
+
+@inject IPublishedValueFallback PublishedValueFallback
+@inject IPublishedUrlProvider PublishedUrlProvider
+@inject IDocumentNavigationQueryService NavigationQueryService
+@inject IPublishedContentStatusFilteringService PublishedStatusFilteringService
+@{
+    var siteSection = Model.AncestorOrSelf(2);
+    var selection = siteSection.Children(NavigationQueryService, PublishedStatusFilteringService).Where(x => x.IsVisible(PublishedValueFallback));
+}
+
+@foreach (var item in selection)
+{
+    <a class="nav-link nav-link--black nav-link--air-bottom @(item.IsAncestorOrSelf(Model) ? "nav-link--active" : null)" href="@item.Url(PublishedUrlProvider)">@item.Name</a>
+}

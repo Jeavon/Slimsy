@@ -552,5 +552,79 @@ namespace Slimsy.Tests
         }
 
         #endregion
+
+        #region ConvertImgToResponsiveAsync
+
+        private const string RichTextAlias = "bodyText";
+        private static readonly Guid MediaKey = Guid.Parse("3c691534-f88c-405c-ad31-44c89d561ad1");
+        private static readonly string SavedMarkup = $"<p><img src=\"?width=400&amp;height=300\" alt=\"\" data-udi=\"umb://media/{MediaKey:N}\"></p>";
+
+        private static SlimsyService CreateServiceWithRichText() =>
+            CreateService(DefaultOptions(), UmbracoContextWithMedia(MediaKey, CreateMedia()), PassThroughRichTextConverter());
+
+        [Fact]
+        public async Task ProcessMarkup_RunsBeforeTheImagesAreConverted()
+        {
+            var service = CreateServiceWithRichText();
+            string? seen = null;
+
+            var html = (await service.ConvertImgToResponsiveAsync(ElementWithRichText(RichTextAlias, SavedMarkup), RichTextAlias, processMarkup: markup =>
+            {
+                seen = markup;
+                return Task.FromResult(markup.Replace("</p>", "<small class=\"credit\">Jane Smith</small></p>"));
+            })).ToHtmlString();
+
+            // The callback gets the saved markup, with data-udi still on the image
+            Assert.Equal(SavedMarkup, seen);
+
+            // Slimsy converts the image in the markup the callback returned, and data-udi is gone
+            Assert.Contains("data-srcset=\"", html);
+            Assert.Contains("class=\"lazyload\"", html);
+            Assert.EndsWith("<small class=\"credit\">Jane Smith</small></p>", html);
+            Assert.DoesNotContain("data-udi", html);
+        }
+
+        [Fact]
+        public async Task ProcessMarkup_ThatChangesNothing_GivesTheSameResultAsNoCallback()
+        {
+            var service = CreateServiceWithRichText();
+            var element = ElementWithRichText(RichTextAlias, SavedMarkup);
+
+            var unchanged = await service.ConvertImgToResponsiveAsync(element, RichTextAlias, processMarkup: Task.FromResult);
+            var none = await service.ConvertImgToResponsiveAsync(element, RichTextAlias);
+
+            Assert.Equal(none.ToHtmlString(), unchanged.ToHtmlString());
+        }
+
+        [Fact]
+        public async Task NoCallback_GivesTheSameResultAsConvertImgToResponsive()
+        {
+            var service = CreateServiceWithRichText();
+            var element = ElementWithRichText(RichTextAlias, SavedMarkup);
+
+            var asyncHtml = (await service.ConvertImgToResponsiveAsync(element, RichTextAlias, processMarkup: null)).ToHtmlString();
+            var syncHtml = service.ConvertImgToResponsive(element, RichTextAlias).ToHtmlString();
+
+            Assert.Equal(syncHtml, asyncHtml);
+            Assert.Contains("data-srcset=\"", asyncHtml);
+        }
+
+        [Fact]
+        public async Task AMissingProperty_GivesEmptyMarkup_WithoutCallingTheCallback()
+        {
+            var service = CreateServiceWithRichText();
+            var called = false;
+
+            var html = await service.ConvertImgToResponsiveAsync(ElementWithRichText(RichTextAlias, SavedMarkup), "otherProperty", processMarkup: markup =>
+            {
+                called = true;
+                return Task.FromResult(markup);
+            });
+
+            Assert.Equal(string.Empty, html.ToHtmlString());
+            Assert.False(called);
+        }
+
+        #endregion
     }
 }
